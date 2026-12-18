@@ -6,7 +6,9 @@ Runs the upstream script unchanged except for its FB_BASE line (asserted to exis
 of 1.92x: sharper text) with a Home button, as --iphone8 has one. Boot args then sweetfb_lw=1242 sweetfb_lh=2208."""
 import os, sys
 here = os.path.dirname(os.path.abspath(__file__))
-repo = os.path.join(here, '..', 'ios-a5xelte')
+# Upstream keeps this in publish/ios-a5xelte and looks one level sideways; our
+# checkout is flat, so the repo root is simply the parent of tools/.
+repo = os.path.join(here, '..')
 src_path = os.path.join(repo, 'tools', 'mkadt_herolte.py')
 src = open(src_path).read()
 old = 'FB_BASE, FB_WIDTH, FB_HEIGHT = 0xe2a00000, 1440, 2560'
