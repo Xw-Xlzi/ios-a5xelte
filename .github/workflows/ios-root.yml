@@ -26,7 +26,9 @@ permissions:
 jobs:
   root:
     if: github.event.repository.private == true
-    runs-on: macos-14
+    # macos-14 was retired by GitHub; an unknown runner label cancels the job
+    # instantly with no log at all. Use the current Intel image.
+    runs-on: macos-15-intel
     timeout-minutes: 180
     env:
       GH_TOKEN: ${{ github.token }}
