@@ -3,6 +3,7 @@
 # -> build/mesa/lib/libnotefecam.dylib; write-drop.sh puts it in the drop zone's lib/, libheroapp loads it in mediaserverd.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"; S="$here/gracerlte/camera"; L="$here/build/mesa/lib"
+mkdir -p "$L"                       # a clean CI checkout has no build/mesa yet
 SDK=$(xcrun --sdk iphoneos --show-sdk-path)
 xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=16.0 -isysroot "$SDK" -O2 -fblocks -Wall -Wno-unused-function \
   -Wno-deprecated-declarations -dynamiclib -o "$L/libnotefecam.dylib" "$S/inject.c" "$S/camera_device.c" "$S/camera_isp.c" \
