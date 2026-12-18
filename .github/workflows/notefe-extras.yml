@@ -1,0 +1,37 @@
+name: notefe-extras
+
+# Note FE pieces that are not Mesa and not tools/ios: currently the camera
+# capture device (gracerlte/build-camera.sh -> libnotefecam.dylib). They travel
+# to the phone through the USERDATA drop zone, like mesa-ios and ios-tools.
+on:
+  workflow_dispatch:
+  push:
+    branches: [notefe, gracerlte]
+    paths:
+      - "gracerlte/camera/**"
+      - "gracerlte/build-camera.sh"
+      - ".github/workflows/notefe-extras.yml"
+
+jobs:
+  camera:
+    # macos-14 was retired by GitHub; an unknown label cancels the job with no log.
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build libnotefecam.dylib
+        run: |
+          set -euo pipefail
+          bash gracerlte/build-camera.sh
+          mkdir -p out/lib
+          cp build/mesa/lib/libnotefecam.dylib out/lib/
+          file out/lib/libnotefecam.dylib
+          shasum -a 256 out/lib/libnotefecam.dylib | tee out/SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: notefe-camera
+          path: out/
+          retention-days: 7

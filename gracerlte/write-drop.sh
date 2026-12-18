@@ -85,11 +85,16 @@ printf '%s\n' $enable > "$here/build/enabled.list"; extra+=(enabled.list="$here/
 if adb shell 'mount' | grep -q ' /data '; then
     echo "/data is mounted in TWRP: unmount it (Mount menu) first" >&2; exit 1
 fi
+# The camera plugin is a separate macOS build (gracerlte/build-camera.sh). Skip it
+# instead of failing when it was not built: everything else works without it.
+camlib=()
+[[ -s "$M/lib/libnotefecam.dylib" ]] && camlib=(lib/libnotefecam.dylib="$M/lib/libnotefecam.dylib") \
+    || echo "note: no libnotefecam.dylib (camera disabled until gracerlte/build-camera.sh is built)"
 python3 "$here/gracerlte/drop.py" adb \
   autorun="$autorun" test="$test_prog" gl.env="$D/gl.env" test.env="$D/test.env" \
   disabled.list="$D/disabled.list" wallpaper.off="$D/wallpaper.off" gestures.off="$D/gestures.off" \
   lib/libdrm.2.dylib="$M/lib/libdrm.2.dylib" lib/libOSMesa.8.dylib="$osmesa" \
   lib/libheroeagl.dylib="$M/lib/libhakiosgl.dylib" lib/libherosb.dylib="$M/lib/libherosb.dylib" \
-  lib/libheroapp.dylib="$M/lib/libheroapp.dylib" lib/libnotefecam.dylib="$M/lib/libnotefecam.dylib" \
+  lib/libheroapp.dylib="$M/lib/libheroapp.dylib" ${camlib[@]+"${camlib[@]}"} \
   audio/HakiosAudio="$M/audio/HakiosAudio" audio/Info.plist="$M/audio/Info.plist" \
   "${wifi[@]}" ${extra[@]+"${extra[@]}"} "$@"
