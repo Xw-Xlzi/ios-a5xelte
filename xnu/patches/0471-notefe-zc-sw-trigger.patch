@@ -1,18 +1,32 @@
---- a/bsd/dev/herolte_gpu.c
-+++ b/bsd/dev/herolte_gpu.c
-@@ -3771,6 +3771,14 @@ notefe_zc_flip(uint64_t pa, uint32_t bpr, uint32_t w, uint32_t h)
- 		if (zc_on_window) {
- 			hg_wr(zc_decon, 0x60, hg_rd(zc_decon, 0x60) | 1u);
--			hg_wr(zc_decon, 0x70, hg_rd(zc_decon, 0x70) & ~(1u << 5));
-+			/*
-+			 * (0471) 0430 unmasked the hardware trigger and waited for the panel's TE, but this
-+			 * panel never raises one: vbl stays 0 for the whole boot, so the DECON sends no frame
-+			 * and the zero-copy path falls back on every flip. HW_SW_TRIG_CONTROL_SW_TRIG (bit 8)
-+			 * makes the DECON send the frame now, the way Samsung's DECON_SW_TRIG trigger mode
-+			 * does it (decon_reg_set_trigger in decon_reg_8890.c), instead of waiting for a TE
-+			 * that does not come.
-+			 */
-+			hg_wr(zc_decon, 0x70, (hg_rd(zc_decon, 0x70) & ~(1u << 5)) | (1u << 8));
+--- a/bsd/dev/herolte_gpu.c	2026-12-19 08:08:35.699100735 +0800
++++ b/bsd/dev/herolte_gpu.c	2026-12-19 08:08:46.610087249 +0800
+@@ -3782,6 +3782,16 @@
+ 		while (hg_rd(zc_vgr, 0xb74) != (uint32_t)pa && mach_absolute_time() - t0 < limit) {
+ 			delay(50);
  		}
- 		__asm__ volatile ("dsb sy" ::: "memory");
- 		zc_window_locked();
++		/*
++		 * (0472) This panel never raises TE (vbl stays 0), so 0430's hardware trigger waits for a
++		 * signal that does not come. HW_SW_TRIG_CONTROL_SW_TRIG (bit 8) sends the frame now, the way
++		 * Samsung's DECON_SW_TRIG trigger mode does (decon_reg_set_trigger). It has to come AFTER the
++		 * VGR0 latch above: 0471 fired it earlier, DECON sampled a buffer VGR had not switched to yet
++		 * and refused the update, which left the panel frozen.
++		 */
++		if (zc_on_window) {
++			hg_wr(zc_decon, 0x70, hg_rd(zc_decon, 0x70) | (1u << 8));
++		}
+ 		if (zc_on_window && (hg_rd(zc_decon, 0x60) & 1u)) {
+ 			uint64_t t1 = mach_absolute_time(), lim2;
+ 			nanoseconds_to_absolutetime(100 * NSEC_PER_MSEC, &lim2);
+@@ -3796,6 +3806,12 @@
+ 				if (zc_g1 != 0) {
+ 					hg_wr(zc_g1, 0x1c, 1);
+ 				}
++				/*
++				 * (0472) The rollback's own window update needs the trigger too, or the request stays
++				 * pending, window 0 keeps pointing at VGR0 with no new frame and the panel goes black
++				 * (the boot with 0471 showed no picture at all).
++				 */
++				hg_wr(zc_decon, 0x70, hg_rd(zc_decon, 0x70) | (1u << 8));
+ 				zc_on_window = false;
+ 				zc_state = -1;
+ 				lck_mtx_unlock(hg_mtx);
